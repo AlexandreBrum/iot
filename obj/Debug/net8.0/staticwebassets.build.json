@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "IsqFlQrOOBIzm2aBnf/CraJB/rOBtcMJ4IBTjBhtkyU=",
+  "Source": "iot",
+  "BasePath": "_content/iot",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}

@@ -1,0 +1,30 @@
+using MassTransit;
+using IoT.Domain.Events;
+
+namespace IoT.Worker.Consumers;
+
+public class TelemetryConsumer : IConsumer<TelemetryReceived>
+{
+    private readonly ICassandraRepository _rawStore; // Para dados brutos [cite: 7]
+    private readonly ISqlRepository _aggregateStore; // Para médias/alertas [cite: 7]
+
+    public TelemetryConsumer(ICassandraRepository rawStore, ISqlRepository aggregateStore)
+    {
+        _rawStore = rawStore;
+        _aggregateStore = aggregateStore;
+    }
+
+    public async Task Consume(ConsumeContext<TelemetryReceived> context)
+    {
+        var data = context.Message;
+
+        [cite_start]// 1. Persistência Bruta (Ordering guarantee por dispositivo) [cite: 26]
+        await _rawStore.AppendAsync(data);
+
+        [cite_start]// 2. Atualizar Agregados (Read Model para consultas rápidas) [cite: 27, 41]
+        await _aggregateStore.UpdateCurrentValueAsync(data.DeviceId, data.Metric, data.Value);
+
+        [cite_start]// 3. Avaliação de Regras (Outcome 1) [cite: 18, 28, 35]
+        // Se o valor ultrapassar o limite, gera um Alerta no SQL.
+    }
+}

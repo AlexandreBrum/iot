@@ -1,0 +1,64 @@
+services:
+  cassandra:
+    # Imagem oficial do Cassandra (estável para 2026)
+    image: cassandra:4.1 
+    container_name: iot_telemetry_raw
+    restart: always
+    ports:
+      - "9042:9042" # Porta padrão do protocolo nativo
+    environment:
+      - CASSANDRA_CLUSTER_NAME=IoT_Cluster
+      - CASSANDRA_DC=DC1
+      - CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    networks:
+      - iot_network
+    # Limites de recursos para evitar que o Cassandra consuma toda a sua RAM
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # --- BANCO DE DADOS PARA AGREGADOS/REGRAS (Opção A) ---
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: iot_sqlserver
+    ports:
+      - "1433:1433"
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourStrong@Pass123
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "YourStrong@Pass123", "-Q", "SELECT 1"]
+      interval: 10s
+      retries: 5       
+
+  # --- INFRAESTRUTURA DE MENSAGERIA (Opção B - Kafka) ---
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    container_name: iot_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--list", "--bootstrap-server", "localhost:9092"]
+      interval: 20s
+      retries: 5 
+
+volumes:
+  cassandra_data:
+
+networks:
+  iot_network:
+    driver: bridge
